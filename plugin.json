@@ -1,0 +1,17 @@
+{
+  "name": "Strain",
+  "manufacturer": "GreasyCratez",
+  "version": "0.3.2",
+  "format": "vst2",
+  "kind": "instrument",
+  "uid": "Strn",
+  "numInputs": 0,
+  "numOutputs": 2,
+  "category": "Synth",
+  "file32": "VST/strain-arm32.so",
+  "file64": "VST/strain-arm64.so",
+  "description": "Sample Strain (Strain for short), by GreasyCratez: an extreme time-stretch sample instrument in the Paulstretch tradition. Any WAV from any drive gets pulled 1x to 1000x into an endless, playable spectral smear, with a PaulXStretch-style set of stages (1K-64K FFT, five windows, harmonics, tonal/noise, octave mixer, ratio mix, spread, compressor, pitch and frequency shift, binaural beats, filter and an 8-band free filter), laid out for the MPC touch screen and Q-Links.",
+  "author": "GreasyCratez",
+  "url": "",
+  "license": "MIT"
+}
