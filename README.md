@@ -113,9 +113,10 @@ From [tested.json](tested.json):
 
 | Version | Device | MPC OS | Date |
 |---|---|---|---|
+| 0.3.3 | MPC Key 61 | 3.10.1.12 | 2026-12-05 |
 | 0.3.2 | MPC Key 61 | 3.10.1.12 | 2026-12-05 |
 
-The release files of 0.3.2 are byte-identical to the copy tested on the MPC.
+The release files of 0.3.3 are byte-identical to the copy tested on the MPC.
 
 ## Build from source
 
