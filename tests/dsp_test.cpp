@@ -398,6 +398,60 @@ int main()
         CHECK(span4 / span1 > 3.6 && span4 / span1 < 4.4, "STRETCH 4x makes the sample last 4x as long (ratio %.2f)", span4 / span1);
     }
 
+    // --- the plugin's default patch (0.3.3) plays a drum break as a break -------------------------------------------
+    // 0.3.2's defaults (8x, 16K, 250 ms attack, HELD) smeared a break into a pad: a user heard "a pad, not my break".
+    // A beat of decaying noise hits, 4 a second, must come out with its hits where they were (1x) or 2x apart (2x).
+    {
+        std::printf("default patch keeps a break's hits:\n");
+        auto beat = [&]() {
+            SampleData* s = new SampleData();
+            const int n = (int)(fs * 4.0);
+            s->L.assign((size_t)n, 0.0f); s->R.assign((size_t)n, 0.0f);
+            uint32_t rs = 99;
+            for (int i = 0; i < n; ++i)
+            {
+                const double t = std::fmod((double)i / fs, 0.25);
+                const float v = (float)(0.6 * std::exp(-t / 0.03)) * (urand(rs) * 2.0f - 1.0f);
+                s->L[(size_t)i] = v; s->R[(size_t)i] = v;
+            }
+            s->frames = n; s->rate = (float)fs; s->name = "beat";
+            return s;
+        };
+        auto envOf = [&](const std::vector<float>& x, double hop) {
+            std::vector<double> o;
+            const size_t w = (size_t)(hop * fs);
+            for (size_t a = 0; a + w <= x.size(); a += w) o.push_back(rms(x, a, w));
+            return o;
+        };
+        SampleData* b = beat();
+        const std::vector<double> src = envOf(b->L, 0.02);
+        for (float sx : { 1.0f, 2.0f })
+        {
+            Engine d;
+            Settings st; st.stretch = sx; st.window = 1; st.attackMs = 5; st.releaseMs = 300; st.playhead = kRetrig;
+            d.setHostRate(fs); d.set(st); d.setSample(b);
+            Render r = run(d, fs, 3.0, 60, 10.0, 5);
+            const std::vector<double> out = envOf(r.L, 0.02);
+            double best = -1.0;
+            for (int lag = 0; lag < 10; ++lag)
+            {
+                double ma = 0, mb = 0, sab = 0, saa = 0, sbb = 0;
+                const size_t m = std::min(out.size() - (size_t)lag, (size_t)(src.size() * sx));
+                for (size_t i = 0; i < m; ++i) { ma += out[i + (size_t)lag]; mb += src[(size_t)(i / sx)]; }
+                ma /= (double)m; mb /= (double)m;
+                for (size_t i = 0; i < m; ++i)
+                {
+                    const double a = out[i + (size_t)lag] - ma, c = src[(size_t)(i / sx)] - mb;
+                    sab += a * c; saa += a * a; sbb += c * c;
+                }
+                best = std::max(best, sab / std::sqrt(saa * sbb + 1e-30));
+            }
+            std::printf("  %gx: envelope match %.2f\n", sx, best);
+            CHECK(best > 0.7, "the default patch keeps the hits of a beat at %gx (match %.2f, want > 0.7)", sx, best);
+        }
+        delete b;
+    }
+
     delete e;
     delete noise;
     std::printf("%d passed, %d failed\n", g_pass, g_fail);

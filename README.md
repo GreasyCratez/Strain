@@ -141,6 +141,10 @@ third-party samples. They are MIT, as the rest of Strain.
 
 ## Changes
 
+* **0.3.3** New defaults that play the sample: STRETCH 1x, FFT SIZE 2K, PLAYHEAD Retrig, ATTACK 5 ms, RELEASE
+  300 ms. A pad hit now plays a loaded drum break from START, with its hits; turn STRETCH up to slow it down.
+  The old defaults (8x, 16K, Held, 250 ms) smeared every sample into a pad, so a break sounded like the factory
+  chords, and STRETCH was hard to hear on short hits. The factory programs other than Init keep their old sound.
 * **0.3.2** Clean skin: graphite cards, bone print, red accent. New factory samples that move in time: Dusty Chords
   (the default), Crate Break and Arp Run.
 * **0.3.1** The browser reads every entry of a folder. The status line counts the AIFF, MP3 and FLAC files that it

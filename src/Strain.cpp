@@ -95,12 +95,14 @@ public:
         auto display = [&](const char* id, const char* name, int hi = 1) { Param p = intParam(id, name, 0, hi, 0); p.automatable = false; addParam(p); };
         // MAIN: stretch and play range
         pct("level", "Level", 0, 100, 60);                                           // master volume (room for chords)
-        addParam(logParam("stretch", "Stretch", 1.0f, 1000.0f, 8.0f, "x", 1));       // how much slower than the sample
-        choice("fftsize", "FFT Size", { "1K", "2K", "4K", "8K", "16K", "32K", "64K" }, 4);   // smear (time resolution)
+        // Defaults (0.3.3): a pad hit plays the sample, recognisably, from START; STRETCH then slows it down. Bigger FFT
+        // sizes, slow attacks and HELD are the pad sounds (the factory programs keep them, see addPrograms).
+        addParam(logParam("stretch", "Stretch", 1.0f, 1000.0f, 1.0f, "x", 1));       // how much slower than the sample
+        choice("fftsize", "FFT Size", { "1K", "2K", "4K", "8K", "16K", "32K", "64K" }, 1);   // smear (time resolution)
         choice("wintype", "Window", { "Hann", "Hamming", "Blackman", "B-Harris", "Paul" }, 0);   // analysis window
         addParam(floatParam("start", "Start", 0.0f, 100.0f, 0.0f, "%", 1));          // the play range
         addParam(floatParam("end", "End", 0.0f, 100.0f, 100.0f, "%", 1));
-        choice("playhead", "Playhead", { "Free", "Held", "Retrig" }, 1);             // when the playhead moves
+        choice("playhead", "Playhead", { "Free", "Held", "Retrig" }, 2);             // when the playhead moves
         choice("direction", "Direction", { "Fwd", "Ping", "Rev" }, 0);
         addParam(boolParam("play", "Play", false));                                  // plays ROOT KEY with no key held
         addParam(boolParam("freeze", "Freeze", false));                              // the playhead stops
@@ -159,8 +161,8 @@ public:
         addParam(boolParam("filteron", "Filter On", true));
         addParam(boolParam("ffon", "Free Filter On", false));
         // PLAY
-        addParam(logParam("attack", "Attack", 2.0f, 10000.0f, 250.0f, "ms", 0));
-        addParam(logParam("release", "Release", 20.0f, 20000.0f, 1500.0f, "ms", 0));
+        addParam(logParam("attack", "Attack", 2.0f, 10000.0f, 5.0f, "ms", 0));
+        addParam(logParam("release", "Release", 20.0f, 20000.0f, 300.0f, "ms", 0));
         choice("velocity", "Velocity", { "Off", "Soft", "Full" }, 1);
         addParam(intParam("voices", "Voices", 1, 8, 8));
         addParam(intParam("rootkey", "Root Key", 24, 96, 60));
@@ -373,7 +375,7 @@ private:
         i.name = "Strain";
         i.vendor = "GreasyCratez";
         i.uniqueId = MPC_FOURCC('S', 't', 'r', 'n');   // == "uid" in plugin.json
-        i.version = 302;
+        i.version = 303;
         i.isInstrument = true;
         i.numInputs = 0;
         i.numOutputs = 2;
@@ -741,12 +743,17 @@ private:
         std::vector<float> def((size_t)numParams());
         for (int i = 0; i < numParams(); ++i) def[(size_t)i] = param(i).def;
         struct KV { int p; float v; };
+        // The pad programs were made with the 0.3.2 defaults (8x, 16K, 250 ms / 1.5 s, HELD); they keep them, so only
+        // Init (the plain sample player) follows the new defaults.
+        std::vector<float> pad = def;
+        pad[(size_t)kStretch] = 8.0f; pad[(size_t)kFFTSize] = 4.0f; pad[(size_t)kPlayhead] = 1.0f;
+        pad[(size_t)kAttack] = 250.0f; pad[(size_t)kRelease] = 1500.0f;
         auto prog = [&](const char* name, std::initializer_list<KV> kv) {
-            std::vector<float> v = def;
+            std::vector<float> v = pad;
             for (const KV& x : kv) v[(size_t)x.p] = x.v;
             addProgram(name, v);
         };
-        prog("Init", {});
+        addProgram("Init", def);
         prog("Slow Burn", { { kStretch, 60 }, { kFFTSize, 5 }, { kSpread, 25 }, { kSmooth, 50 }, { kAttack, 900 }, { kRelease, 5000 } });
         prog("Rust Halo", { { kStretch, 20 }, { kOctP1, 60 }, { kOctP2, 30 }, { kSpread, 15 }, { kWidth, 2 }, { kRelease, 4000 } });
         prog("Sub Basement", { { kStretch, 40 }, { kOctM1, 70 }, { kOctM2, 40 }, { kFFTSize, 6 }, { kHighCut, 3500 }, { kAttack, 1200 },

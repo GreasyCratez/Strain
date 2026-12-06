@@ -3,7 +3,7 @@
 Strain is a time-stretch sample instrument for standalone MPCs. It reads a WAV file and plays it very slowly as a
 smooth, smeared sound. You play the result from the pads or a keyboard.
 
-This manual applies to Strain 0.3.2.
+This manual applies to Strain 0.3.3.
 
 ## 1. How Strain works
 
@@ -44,8 +44,8 @@ play time at the current STRETCH.
 
 | Control | Range | Default | Function |
 |---|---|---|---|
-| Stretch | 1x to 1000x | 8x | Sets how much slower than the sample the playhead moves. At 1000x, 1 s of sample lasts about 17 min. |
-| FFT Size | 1K, 2K, 4K, 8K, 16K, 32K, 64K | 16K | Sets the window size. A small window is clear. A big window is smooth and smeared. |
+| Stretch | 1x to 1000x | 1x | Sets how much slower than the sample the playhead moves. At 1000x, 1 s of sample lasts about 17 min. |
+| FFT Size | 1K, 2K, 4K, 8K, 16K, 32K, 64K | 2K | Sets the window size. A small window is clear: drums keep their hits. A big window (8K and up) is smooth and smeared: any sound, a drum break too, turns into a pad. |
 | Window | Hann, Hamming, Blackman, B-Harris, Paul | Hann | Sets the analysis window shape. Paul is the Paulstretch window. |
 | Level | 0 to 100 %, shown in dB | 60 % (-2.9 dB) | Sets the output level. 71 % is 0 dB, 100 % is +6 dB. |
 
@@ -55,7 +55,7 @@ play time at the current STRETCH.
 |---|---|---|---|
 | Start | 0 to 100 % | 0 % | Sets the start of the play range, as a percentage of the sample. |
 | End | 0 to 100 % | 100 % | Sets the end of the play range. |
-| Playhead | Free, Held, Retrig | Held | Free: the playhead always moves. Held: it moves only while notes sound. Retrig: as Held, and the first note after silence starts again at START. |
+| Playhead | Free, Held, Retrig | Retrig | Free: the playhead always moves. Held: it moves only while notes sound. Retrig: as Held, and the first note after silence starts again at START. |
 | Direction | Fwd, Ping, Rev | Fwd | Fwd: forward. Ping: forward, then backward. Rev: backward. |
 
 ### Stage switches
@@ -160,8 +160,8 @@ four low bands, bank 2 the four high bands. The shape buttons are under the fade
 
 | Control | Range | Default | Function |
 |---|---|---|---|
-| Attack | 2 ms to 10 s | 250 ms | Sets the fade-in time of a note. |
-| Release | 20 ms to 20 s | 1.50 s | Sets the fade-out time after the key is released. |
+| Attack | 2 ms to 10 s | 5 ms | Sets the fade-in time of a note. |
+| Release | 20 ms to 20 s | 300 ms | Sets the fade-out time after the key is released. |
 | Velocity | Off, Soft, Full | Soft | Off: every note at full level. Soft: velocity changes the level a little. Full: velocity changes the level fully. |
 | Voices | 1 to 8 | 8 | Sets the maximum number of notes. When all voices are in use, the oldest note stops. |
 

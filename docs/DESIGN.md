@@ -54,6 +54,11 @@ The DSP test also checks STRETCH: a staircase of eight tones, 0.5 s each, render
 come 4x further apart (measured: 4.01). The factory samples that move in time (Dusty Chords, Crate Break, Arp Run)
 exist because a single held note sounds almost the same at any stretch.
 
+**Defaults (0.3.3).** With 0.3.2's defaults (8x, 16K, 250 ms attack, Held) a drum break came out as a pad: its
+envelope matched the source at -0.11, so a user heard "the factory sound" and no stretch. The defaults are now a
+sample player (1x, 2K, 5 ms / 300 ms, Retrig): the break's hits survive (0.87 at 1x, 0.85 at 2x, a DSP test checks
+> 0.7). The factory programs except Init are built from the old values, so they still sound as they did.
+
 The DSP test (`tests/dsp_test.cpp`) checks every window size with eight voices, every stage on, random block sizes
 from 32 to 512 frames, and a rewind in the middle. It reports the worst single block next to the average. It also
 checks each stage does what it says and that its switch takes it out.
