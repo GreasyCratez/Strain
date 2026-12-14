@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "strain",
+  "kind": "instrument",
+  "style": "experimental",
+  "family": "Sampler",
+  "tags": ["time-stretch", "spectral", "sampler", "ambient", "drone"],
+  "clap": ["instrument", "sampler", "phase-vocoder", "stereo"],
+  "vst3": "Instrument|Sampler"
+}

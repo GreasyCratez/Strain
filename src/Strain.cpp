@@ -10,7 +10,8 @@
 //
 // THREADS
 //   audio   process(): reads parameters, runs the engine, adopts a newly loaded sample (lock-free pointer
-//           hand-over), acts on PLAY and REWIND. Never allocates, locks, reads files or calls the host.
+//           hand-over), acts on PLAY and REWIND. Never allocates, locks, reads files or calls the host, with one
+//           exception: after a preset pick it reports every parameter once (gc_preset_report.h).
 //   worker  loads WAV files, lists folders for the browser, answers the browser keys, PREV / NEXT and the free
 //           filter shapes, draws the waveform columns, frees old samples, and tells the host when a display
 //           changed. It calls the host only after a user action and never in the 2 s after the plugin opens or a
@@ -18,6 +19,7 @@
 //   UI      formatValue (texts, under a mutex shared only with the worker), state save / load.
 
 #include "mpc_plugin.h"
+#include "gc_preset_report.h"   // the MPC's knobs follow a preset pick
 #include "mpc_resources.h"
 #include "strain_files.h"
 #include "strain_params.h"
@@ -375,7 +377,7 @@ private:
         i.name = "Strain";
         i.vendor = "GreasyCratez";
         i.uniqueId = MPC_FOURCC('S', 't', 'r', 'n');   // == "uid" in plugin.json
-        i.version = 303;
+        i.version = 3050;
         i.isInstrument = true;
         i.numInputs = 0;
         i.numOutputs = 2;
@@ -803,4 +805,4 @@ private:
     std::string brLines_[kBrowseLines], brPath_, brPos_, curPath_, curName_, status_, info_;
 };
 
-MPC_PLUGIN_ENTRY(Strain)
+GC_PLUGIN_ENTRY(Strain)

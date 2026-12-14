@@ -151,6 +151,8 @@ All GreasyCratez plugins: [greasy.wtf/cratez](https://greasy.wtf/cratez).
 
 ## Changes
 
+* **0.3.5** (2026-12-12) Picking a preset in the MPC's PRESET menu now moves the knobs on the screen to the preset's
+  values. Before, the sound changed but the knobs kept showing the old settings. Sound and parameters unchanged.
 * **0.3.3** New defaults that play the sample: STRETCH 1x, FFT SIZE 2K, PLAYHEAD Retrig, ATTACK 5 ms, RELEASE
   300 ms. A pad hit now plays a loaded drum break from START, with its hits; turn STRETCH up to slow it down.
   The old defaults (8x, 16K, Held, 250 ms) smeared every sample into a pad, so a break sounded like the factory
