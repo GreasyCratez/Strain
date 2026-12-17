@@ -2,8 +2,10 @@
 """Strain (Sample Strain) skin: writes Plugin Skins (TUI.json, Q-Links.json, every PNG) from code, plus previews.
 
 A sample stretcher's editor (the waveform with its play range, the processing chain, then a page per group of
-stages) in GreasyCratez colours, drawn clean: graphite cards on a smooth dark panel, bone-white print, red as the
-one accent (value arcs, lit switches, START / END), smooth black knobs, no textures. The STRAIN wordmark has its
+stages), drawn as a 90's rack sampler (0.4): a black faceplate with white silkscreen and white legend labels, coloured
+knob caps on knurled black skirts (colour-coded by bank), rubber keys with red LEDs, a red seven-segment page number,
+and every display (sample name, waveform, values, browser, the PLAY page's index) a green phosphor screen. The
+screens show exactly what the 0.3 skin showed; only the drawing changed. The STRAIN wordmark has its
 letters pulled apart one by one, like a stretched sample. Drawn for the MPC's 1280 x 628 touch screen and its
 Q-Links: every page is laid out in banks of four controls in a row, one Q-Link bank each.
 
@@ -74,20 +76,29 @@ def H(name):
 # ------------------------------------------------------------------------------------------------------------------
 # Palette: clean graphite panels, bone-white print, GreasyCratez red as the one accent. No textures.
 # ------------------------------------------------------------------------------------------------------------------
-BG_TOP, BG_BOT = (23, 23, 26), (13, 13, 15)
-CARD_TOP, CARD_BOT = (37, 37, 41), (29, 29, 33)
+# 0.4: a 90's rack sampler. A black faceplate with white silkscreen, coloured knob caps on knurled black skirts,
+# rubber keys with red LEDs, and every display a green phosphor screen (bezel, glass, scanlines, glow).
+BG_TOP, BG_BOT = (27, 27, 29), (17, 17, 19)
+CARD_TOP, CARD_BOT = (31, 31, 33), (24, 24, 26)
 EDGE = (255, 255, 255)        # hairlines, used with a low alpha
-PRINT = (238, 236, 230)       # bone white
-PRINT_SOFT = (200, 198, 192)
-MUTED = (138, 136, 132)       # sub-titles, notes
+PRINT = (236, 234, 226)       # silkscreen white
+PRINT_SOFT = (196, 194, 188)
+MUTED = (132, 130, 126)       # sub-titles, notes
 INK = (16, 16, 18)
-LINE = (150, 148, 144)        # grey legends (status line)
 TEXT = PRINT
-LCD_BG = (11, 11, 13)
-LCD_TEXT = (236, 234, 228)
-RED = (226, 38, 43)           # GreasyCratez red
-RED_HI = (240, 70, 72)
+GLASS = (5, 15, 9)            # the screens
+PHOS = (118, 255, 150)        # phosphor green
+PHOS_HI = (205, 255, 215)
+PHOS_MID = (64, 196, 104)
+PHOS_DIM = (30, 96, 54)
+LINE = PHOS_MID               # second lines on a screen (status, path)
+LCD_BG = GLASS
+LCD_TEXT = PHOS
+RED = (226, 38, 43)           # GreasyCratez red: LEDs, the maker's name
+RED_HI = (255, 92, 80)
 RED_LO = (186, 26, 32)
+CAPS = {"orange": (226, 104, 38), "green": (34, 150, 96), "cream": (226, 206, 150), "red": (200, 40, 40),
+        "grey": (150, 150, 150)}
 W, HT = 1280, 628
 SS = 4
 VAL_H = 22
@@ -95,6 +106,9 @@ NAME_DY, PILL_DY = 12, 24     # printed name centre / value pill top, below a co
 BAND = 30                     # card title band
 
 FONT_MONT = os.path.join(HERE, "fonts", "Montserrat-VF.ttf")
+FONT_MONO = os.path.join(HERE, "fonts", "DejaVuSansMono.ttf")
+FONT_MONO_B = os.path.join(HERE, "fonts", "DejaVuSansMono-Bold.ttf")
+FONT_PIX = os.path.join(HERE, "fonts", "Silkscreen-Regular.ttf")
 _FONTS = {}
 
 
@@ -191,46 +205,65 @@ def soft_shadow(size, box, r, alpha, blur):
 # ------------------------------------------------------------------------------------------------------------------
 # Controls
 # ------------------------------------------------------------------------------------------------------------------
-def knob_strip(size, frames=127, sweep=300.0):
-    """A smooth black knob: a soft dome, a bone pointer, a red value arc on a dark track. No knurling."""
+def knob_strip(size, cap="cream", frames=127, sweep=300.0):
+    """A 90's sampler knob: a knurled black skirt, a coloured cap, a pointer line across both, printed scale ticks."""
     big = size * SS
     c = big / 2
     a0 = 90 + (360 - sweep) / 2
-    arc_r, aw = big * 0.455, max(SS * 3, int(big * 0.05))
-    r_body = big * 0.36
+    r_skirt = big * 0.385
+    r_cap = big * 0.255
+    capc = CAPS[cap]
     base = Image.new("RGBA", (big, big), (0, 0, 0, 0))
-    base.alpha_composite(soft_shadow((big, big), [c - r_body, c - r_body + big * 0.04, c + r_body, c + r_body + big * 0.06],
-                                     int(r_body), 150, big * 0.03))
     d = ImageDraw.Draw(base)
-    d.arc([c - arc_r, c - arc_r, c + arc_r, c + arc_r], a0, a0 + sweep, fill=(58, 58, 63, 255), width=aw)
-    # body: a ring a touch lighter than the dome, so the knob reads as a turned part
-    ring = rounded_fill(int(2 * r_body), int(2 * r_body), int(r_body), (74, 74, 80), (30, 30, 33))
-    base.alpha_composite(ring, (int(c - r_body), int(c - r_body)))
-    r_dome = r_body * 0.84
-    yy, xx = np.mgrid[0:int(2 * r_dome), 0:int(2 * r_dome)].astype(np.float32)
-    t = np.clip(np.hypot((xx - r_dome * 0.85) / (r_dome * 1.5), (yy - r_dome * 0.6) / (r_dome * 1.5)), 0, 1)[..., None]
-    dome = np.asarray((62, 62, 67), np.float32) * (1 - t) + np.asarray((24, 24, 27), np.float32) * t
-    dome = Image.fromarray(np.uint8(dome), "RGB").convert("RGBA")
+    # the printed scale: eleven ticks, longer at the ends and the middle
+    for k in range(11):
+        a = math.radians(a0 + sweep * k / 10)
+        r0, r1 = big * (0.425 if k in (0, 5, 10) else 0.44), big * 0.488
+        d.line([(c + math.cos(a) * r0, c + math.sin(a) * r0), (c + math.cos(a) * r1, c + math.sin(a) * r1)],
+               fill=rgba(PRINT, 210 if k in (0, 5, 10) else 120), width=max(SS, int(big * 0.016)))
+    base.alpha_composite(soft_shadow((big, big), [c - r_skirt, c - r_skirt + big * 0.04, c + r_skirt, c + r_skirt + big * 0.07],
+                                     int(r_skirt), 170, big * 0.03))
+    # skirt: black, knurled at its rim (the ridges are fine and even, so they need not turn)
+    skirt = rounded_fill(int(2 * r_skirt), int(2 * r_skirt), int(r_skirt), (58, 58, 62), (14, 14, 16))
+    base.alpha_composite(skirt, (int(c - r_skirt), int(c - r_skirt)))
+    d = ImageDraw.Draw(base)
+    n_r = 48
+    for k in range(n_r):
+        a = 2 * math.pi * k / n_r
+        p0 = (c + math.cos(a) * r_skirt * 0.80, c + math.sin(a) * r_skirt * 0.80)
+        p1 = (c + math.cos(a) * r_skirt * 0.985, c + math.sin(a) * r_skirt * 0.985)
+        lit = 0.5 + 0.5 * math.cos(a + math.radians(135))
+        d.line([p0, p1], fill=(int(20 + 60 * lit),) * 3 + (255,), width=max(1, int(SS * 0.9)))
+    d.ellipse([c - r_skirt, c - r_skirt, c + r_skirt, c + r_skirt], outline=(6, 6, 8, 255), width=max(1, SS))
+    d.ellipse([c - r_skirt * 0.80, c - r_skirt * 0.80, c + r_skirt * 0.80, c + r_skirt * 0.80], fill=(22, 22, 25, 255))
+    # cap: a coloured dome, lit from the top left
+    dcap = int(2 * r_cap)
+    yy, xx = np.mgrid[0:dcap, 0:dcap].astype(np.float32)
+    t = np.clip(np.hypot((xx - r_cap * 0.7) / (r_cap * 1.7), (yy - r_cap * 0.55) / (r_cap * 1.7)), 0, 1)[..., None]
+    hi, lo = np.asarray(mix(capc, (255, 255, 255), 0.35), np.float32), np.asarray(mix(capc, (0, 0, 0), 0.38), np.float32)
+    dome = Image.fromarray(np.uint8(hi * (1 - t) + lo * t), "RGB").convert("RGBA")
     m = Image.new("L", dome.size, 0)
-    ImageDraw.Draw(m).ellipse([0, 0, dome.width - 1, dome.height - 1], fill=255)
+    ImageDraw.Draw(m).ellipse([0, 0, dcap - 1, dcap - 1], fill=255)
     dome.putalpha(m)
-    base.alpha_composite(dome, (int(c - r_dome), int(c - r_dome)))
+    base.alpha_composite(dome, (int(c - r_cap), int(c - r_cap)))
     d = ImageDraw.Draw(base)
-    d.ellipse([c - r_body, c - r_body, c + r_body, c + r_body], outline=(10, 10, 12, 255), width=max(1, SS))
+    d.ellipse([c - r_cap, c - r_cap, c + r_cap, c + r_cap], outline=rgba(mix(capc, (0, 0, 0), 0.6)), width=max(1, SS))
+    ptr = (20, 20, 22) if cap == "cream" else (246, 244, 238)
     strip = Image.new("RGBA", (size, size * frames), (0, 0, 0, 0))
     for fi in range(frames):
         v = fi / (frames - 1)
         im = base.copy()
         dd = ImageDraw.Draw(im)
-        if v > 0.004:
-            dd.arc([c - arc_r, c - arc_r, c + arc_r, c + arc_r], a0, a0 + sweep * v, fill=rgba(RED), width=aw)
         rot = math.radians(a0 + sweep * v)
-        p0 = (c + math.cos(rot) * r_dome * 0.30, c + math.sin(rot) * r_dome * 0.30)
-        p1 = (c + math.cos(rot) * r_dome * 0.92, c + math.sin(rot) * r_dome * 0.92)
-        w_ = max(SS * 2, int(big * 0.042))
-        dd.line([p0, p1], fill=rgba(PRINT), width=w_)
-        for p in (p0, p1):
-            dd.ellipse([p[0] - w_ / 2, p[1] - w_ / 2, p[0] + w_ / 2, p[1] + w_ / 2], fill=rgba(PRINT))
+        w_ = max(SS * 2, int(big * 0.04))
+        # on the cap ...
+        p0 = (c + math.cos(rot) * r_cap * 0.15, c + math.sin(rot) * r_cap * 0.15)
+        p1 = (c + math.cos(rot) * r_cap * 0.92, c + math.sin(rot) * r_cap * 0.92)
+        dd.line([p0, p1], fill=rgba(ptr), width=w_)
+        # ... and carried on across the skirt in white
+        p2 = (c + math.cos(rot) * r_skirt * 0.84, c + math.sin(rot) * r_skirt * 0.84)
+        p3 = (c + math.cos(rot) * r_skirt * 0.97, c + math.sin(rot) * r_skirt * 0.97)
+        dd.line([p2, p3], fill=rgba(PRINT), width=w_)
         strip.paste(downsample(im, size, size), (0, fi * size))
     return strip
 
@@ -244,50 +277,75 @@ def fader_geom(h):
 
 
 def fader_strip(h, frames=101):
-    """A slim dark slot filling red from the bottom, under a graphite cap with a bone line."""
+    """A mixer slot with a phosphor-green level in it, under a black ridged cap with a white line."""
     w = FADER_W
     y_top, y_bot = fader_geom(h)
     strip = Image.new("RGBA", (w, h * frames), (0, 0, 0, 0))
-    cw, chh = 40 * SS, CAP_H * SS
-    cap = rounded_fill(int(cw), int(chh), SS * 6, (88, 88, 94), (46, 46, 50))
+    cw, chh = 42 * SS, CAP_H * SS
+    cap = rounded_fill(int(cw), int(chh), SS * 3, (70, 70, 74), (20, 20, 22))
+    cd = ImageDraw.Draw(cap)
+    for k in range(1, 6):
+        if k == 3:
+            continue
+        yk = chh * k / 6
+        cd.line([(SS * 4, yk), (cw - SS * 4, yk)], fill=(8, 8, 10, 255), width=SS)
+        cd.line([(SS * 4, yk + SS), (cw - SS * 4, yk + SS)], fill=(96, 96, 100, 255), width=SS)
     for fi in range(frames):
         v = fi / (frames - 1)
         big = Image.new("RGBA", (w * SS, h * SS), (0, 0, 0, 0))
         d = ImageDraw.Draw(big)
         cx = w * SS / 2
         sw = 3 * SS
-        d.rounded_rectangle([cx - sw, FADER_PAD * SS, cx + sw, (h - FADER_PAD) * SS], radius=sw, fill=(9, 9, 11, 255),
-                            outline=(62, 62, 68, 255), width=SS)
+        d.rectangle([cx - sw, FADER_PAD * SS, cx + sw, (h - FADER_PAD) * SS], fill=(4, 10, 6, 255), outline=(70, 70, 74, 255), width=SS)
         yc = (y_bot - (y_bot - y_top) * v) * SS
         if v > 0.0:
-            d.rounded_rectangle([cx - sw + SS, yc, cx + sw - SS, (h - FADER_PAD) * SS - SS], radius=sw - SS, fill=rgba(RED))
+            d.rectangle([cx - sw + SS, yc, cx + sw - SS, (h - FADER_PAD) * SS - SS], fill=rgba(PHOS_MID))
+            d.line([(cx, yc), (cx, (h - FADER_PAD) * SS - SS)], fill=rgba(PHOS), width=SS)
         big.alpha_composite(soft_shadow(big.size, [cx - cw / 2, yc - chh / 2 + SS * 3, cx + cw / 2, yc + chh / 2 + SS * 4],
-                                        SS * 6, 170, SS * 3))
+                                        SS * 3, 190, SS * 3))
         big.alpha_composite(cap, (int(cx - cw / 2), int(yc - chh / 2)))
         d = ImageDraw.Draw(big)
-        d.rounded_rectangle([cx - cw / 2, yc - chh / 2, cx + cw / 2, yc + chh / 2], radius=SS * 6, outline=(12, 12, 14, 255), width=SS)
-        d.line([(cx - cw / 2 + SS * 7, yc), (cx + cw / 2 - SS * 7, yc)], fill=rgba(PRINT), width=SS * 2)
+        d.rounded_rectangle([cx - cw / 2, yc - chh / 2, cx + cw / 2, yc + chh / 2], radius=SS * 3, outline=(6, 6, 8, 255), width=SS)
+        d.line([(cx - cw / 2 + SS * 3, yc), (cx + cw / 2 - SS * 3, yc)], fill=rgba(PRINT), width=SS * 2)
         strip.paste(downsample(big, w, h), (0, fi * h))
     return strip
 
 
-def chip(text, on, w, h, size=14, seed=0):
-    """A stage switch: a capsule, red with a lit dot when on, graphite when off."""
+def rubber_key(w, h, r=None, tint=None):
+    """the body of a rubber key (at SS scale): a grey cap with a soft top light, in a dark slot"""
+    r = r if r is not None else SS * 5
     big = Image.new("RGBA", (w * SS, h * SS), (0, 0, 0, 0))
-    r = h * SS // 2 - SS
-    if on:
-        body = rounded_fill(w * SS - 2 * SS, h * SS - 2 * SS, r, RED_HI, RED_LO)
-        txt, dot, ol = PRINT, (255, 240, 236), (150, 20, 26)
-    else:
-        body = rounded_fill(w * SS - 2 * SS, h * SS - 2 * SS, r, (50, 50, 55), (40, 40, 44))
-        txt, dot, ol = (150, 148, 144), (22, 22, 24), (72, 72, 78)
-    big.alpha_composite(body, (SS, SS))
+    big.alpha_composite(soft_shadow(big.size, [SS * 2, SS * 4, w * SS - SS * 2, h * SS - SS], r, 170, SS * 2))
+    top, bot = (74, 74, 78), (46, 46, 50)
+    if tint:
+        top, bot = mix(top, tint, 0.55), mix(bot, tint, 0.55)
+    big.alpha_composite(rounded_fill(w * SS - 4 * SS, h * SS - 4 * SS, r, top, bot), (2 * SS, 2 * SS))
     d = ImageDraw.Draw(big)
-    d.rounded_rectangle([SS, SS, w * SS - SS - 1, h * SS - SS - 1], radius=r, outline=rgba(ol), width=max(1, SS))
-    dr = h * SS * 0.12
-    dx = h * SS * 0.46
-    d.ellipse([dx - dr, h * SS / 2 - dr, dx + dr, h * SS / 2 + dr], fill=rgba(dot))
-    tracked(d, ((w * SS + h * SS * 0.86) / 2, h * SS / 2), text, font(FONT_SEMI, int(size * SS * 1.02)), rgba(txt), track=SS * 0.5)
+    d.rounded_rectangle([2 * SS, 2 * SS, w * SS - 2 * SS - 1, h * SS - 2 * SS - 1], radius=r, outline=(10, 10, 12, 255), width=SS)
+    d.line([(2 * SS + r, 3 * SS + SS // 2), (w * SS - 2 * SS - r, 3 * SS + SS // 2)], fill=(255, 255, 255, 46), width=SS)
+    return big
+
+
+def led(big, cx, cy, rad, on):
+    """a round red LED (at SS scale), glowing when on"""
+    if on:
+        g = Image.new("RGBA", big.size, (0, 0, 0, 0))
+        ImageDraw.Draw(g).ellipse([cx - rad * 2.6, cy - rad * 2.6, cx + rad * 2.6, cy + rad * 2.6], fill=rgba(RED_HI, 120))
+        big.alpha_composite(g.filter(ImageFilter.GaussianBlur(rad * 1.2)))
+    d = ImageDraw.Draw(big)
+    d.ellipse([cx - rad - SS, cy - rad - SS, cx + rad + SS, cy + rad + SS], fill=(8, 8, 10, 255))
+    d.ellipse([cx - rad, cy - rad, cx + rad, cy + rad], fill=rgba(RED_HI if on else (70, 18, 18)))
+    if on:
+        d.ellipse([cx - rad * 0.45, cy - rad * 0.55, cx + rad * 0.15, cy - rad * 0.05], fill=(255, 220, 210, 230))
+
+
+def chip(text, on, w, h, size=14, seed=0):
+    """A stage switch: a rubber key with a red LED at its left; when on, the LED lights and the key turns red."""
+    big = rubber_key(w, h, r=SS * 4, tint=(120, 34, 32) if on else None)
+    led(big, h * SS * 0.42, h * SS / 2, h * SS * 0.13, on)
+    d = ImageDraw.Draw(big)
+    txt = (255, 255, 255) if on else (128, 126, 122)
+    tracked(d, ((w * SS + h * SS * 0.70) / 2, h * SS / 2), text, font(FONT_SEMI, int(size * SS * 1.02)), rgba(txt), track=SS * 0.6)
     return downsample(big, w, h)
 
 
@@ -300,8 +358,8 @@ def draw_icon(d, kind, cx, cy, s, fill):
     if kind == "play":
         d.polygon([(cx - s * 0.55, cy - s * 0.7), (cx + s * 0.75, cy), (cx - s * 0.55, cy + s * 0.7)], fill=fill)
     elif kind == "freeze":                                     # pause bars: the playhead holds still
-        d.rounded_rectangle([cx - s * 0.6, cy - s * 0.7, cx - s * 0.2, cy + s * 0.7], radius=s * 0.08, fill=fill)
-        d.rounded_rectangle([cx + s * 0.2, cy - s * 0.7, cx + s * 0.6, cy + s * 0.7], radius=s * 0.08, fill=fill)
+        d.rectangle([cx - s * 0.6, cy - s * 0.7, cx - s * 0.2, cy + s * 0.7], fill=fill)
+        d.rectangle([cx + s * 0.2, cy - s * 0.7, cx + s * 0.6, cy + s * 0.7], fill=fill)
     elif kind == "loop":
         wd = max(2, int(s * 0.18))
         d.arc([cx - s, cy - s * 0.62, cx + s, cy + s * 0.62], 200, 340, fill=fill, width=wd)
@@ -313,46 +371,36 @@ def draw_icon(d, kind, cx, cy, s, fill):
         d.polygon([(cx + s * 0.85, cy - s * 0.65), (cx - s * 0.45, cy), (cx + s * 0.85, cy + s * 0.65)], fill=fill)
 
 
+TRANSPORT_TINT = {"play": (150, 40, 36)}                   # PLAY is the red key, like a REC key
+
+
 def transport_button(icon, text, on, w, h):
-    """A transport key: graphite when off, red when on (a soft glow around it)."""
-    big = Image.new("RGBA", (w * SS, h * SS), (0, 0, 0, 0))
-    r = SS * 12
-    if on:
-        glow = Image.new("RGBA", big.size, (0, 0, 0, 0))
-        ImageDraw.Draw(glow).rounded_rectangle([SS * 2, SS * 2, w * SS - SS * 2, h * SS - SS * 2], radius=r, fill=rgba(RED, 120))
-        big.alpha_composite(glow.filter(ImageFilter.GaussianBlur(SS * 3)))
-        body = rounded_fill(w * SS - 6 * SS, h * SS - 6 * SS, r, RED_HI, RED_LO)
-        fg, ol = PRINT, (150, 20, 26)
-    else:
-        big.alpha_composite(soft_shadow(big.size, [SS * 3, SS * 5, w * SS - SS * 3, h * SS - SS], r, 160, SS * 2))
-        body = rounded_fill(w * SS - 6 * SS, h * SS - 6 * SS, r, (56, 56, 61), (40, 40, 44))
-        fg, ol = (214, 212, 206), (76, 76, 82)
-    big.alpha_composite(body, (3 * SS, 3 * SS))
+    """A big rubber transport key: an LED in its top-left corner, the icon and the legend printed on the cap."""
+    big = rubber_key(w, h, r=SS * 6, tint=TRANSPORT_TINT.get(icon))
+    led(big, SS * 16, SS * 15, SS * 4.5, on)
     d = ImageDraw.Draw(big)
-    d.rounded_rectangle([3 * SS, 3 * SS, w * SS - 3 * SS - 1, h * SS - 3 * SS - 1], radius=r, outline=rgba(ol), width=SS)
-    d.line([(3 * SS + r, 3 * SS + SS * 1.5), (w * SS - 3 * SS - r, 3 * SS + SS * 1.5)], fill=(255, 255, 255, 40), width=SS)
-    draw_icon(d, icon, w * SS / 2, h * SS * 0.40, h * SS * 0.16, rgba(fg))
-    tracked(d, (w * SS / 2, h * SS * 0.76), text, font(FONT_SEMI, int(h * SS * 0.19)), rgba(fg), track=SS * 2.0)
+    fg = PRINT if on else (200, 198, 192)
+    draw_icon(d, icon, w * SS / 2, h * SS * 0.42, h * SS * 0.15, rgba(fg))
+    tracked(d, (w * SS / 2, h * SS * 0.76), text, font(FONT_SEMI, int(h * SS * 0.18)), rgba(fg), track=SS * 2.0)
     return downsample(big, w, h)
 
 
 def pill_key(text, w, h, size=None):
-    big = Image.new("RGBA", (w * SS, h * SS), (0, 0, 0, 0))
-    big.alpha_composite(rounded_fill(w * SS - 2 * SS, h * SS - 2 * SS, SS * 8, (50, 50, 55), (38, 38, 42)), (SS, SS))
+    big = rubber_key(w, h, r=SS * 4)
     d = ImageDraw.Draw(big)
-    d.rounded_rectangle([SS, SS, w * SS - SS - 1, h * SS - SS - 1], radius=SS * 8, outline=(84, 84, 90, 255), width=SS)
-    tracked(d, (w * SS / 2, h * SS / 2), text, font(FONT_SEMI, int((size or h * 0.42) * SS * 1.05)), rgba(PRINT), track=SS * 1.6)
+    tracked(d, (w * SS / 2, h * SS / 2), text, font(FONT_SEMI, int((size or h * 0.40) * SS * 1.05)), rgba(PRINT), track=SS * 1.6)
     return downsample(big, w, h)
 
 
 def radio(text, on, w, h):
-    return chip(text, on, w, h, size=int(h * 0.36))
+    return chip(text, on, w, h, size=int(h * 0.34))
 
 
-WAVE_INK = [(228, 225, 216), (66, 66, 70), RED]          # inside the range, outside it, START / END
+WAVE_INK = [PHOS, PHOS_DIM, PHOS_HI]                       # inside the range, outside it, START / END
 
 
 def wave_strip(colw, h):
+    """one waveform column per frame: phosphor green inside the range, dim outside, a bright cursor at START / END"""
     frames = 3 * WAVE_LEVELS
     strip = Image.new("RGBA", (colw, h * frames), (0, 0, 0, 0))
     for f in range(frames):
@@ -361,8 +409,12 @@ def wave_strip(colw, h):
         d = ImageDraw.Draw(im)
         half = 1 + int(round(lv / float(WAVE_LEVELS - 1) * (h // 2 - 3)))
         if shade == 2:
-            d.rectangle([colw // 2 - 1, 0, colw // 2, h - 1], fill=rgba(RED, 255))
-        d.rectangle([0, h // 2 - half, max(0, colw - 2), h // 2 + half - 1], fill=rgba(WAVE_INK[shade]))
+            for y in range(0, h, 4):                         # a dotted cursor line, like a CRT marker
+                d.rectangle([colw // 2 - 1, y, colw // 2, y + 1], fill=rgba(PHOS_HI, 255))
+        bw = max(1, colw - 3) if colw > 4 else max(1, colw - 1)
+        d.rectangle([0, h // 2 - half, bw - 1, h // 2 + half - 1], fill=rgba(WAVE_INK[shade]))
+        if shade == 0 and bw >= 3:
+            d.line([(bw // 2, h // 2 - half), (bw // 2, h // 2 + half - 1)], fill=rgba(PHOS_HI, 140))
         strip.paste(im, (0, f * h))
     return strip
 
@@ -371,28 +423,96 @@ def wave_strip(colw, h):
 # Panel pieces
 # ------------------------------------------------------------------------------------------------------------------
 def panel():
-    """a smooth graphite panel, a little lighter at the top"""
+    """a black faceplate, a little lighter at the top"""
     return vgrad(W, HT, BG_TOP, BG_BOT).convert("RGBA")
 
 
-def card(im, x, y, w, h, title=None, sub=None, radius=12, seed=None):
-    """a raised graphite card; its title in bone caps after a short red bar"""
-    im.alpha_composite(soft_shadow(im.size, [x, y + 4, x + w, y + h + 5], radius, 150, 6))
-    im.alpha_composite(rounded_fill(w, h, radius, CARD_TOP, CARD_BOT), (x, y))
+def mono(size, bold=False):
+    return font(FONT_MONO_B if bold else FONT_MONO, int(size))
+
+
+def card(im, x, y, w, h, title=None, sub=None, radius=6, seed=None):
+    """a silkscreened section of the faceplate: a thin white frame, its title on a white label like a printed legend"""
     d = BlendDraw(im)
-    d.rounded_rectangle([x, y, x + w - 1, y + h - 1], radius=radius, outline=rgba(EDGE, 22), width=1)
-    d.line([(x + radius, y + 1), (x + w - radius, y + 1)], fill=rgba(EDGE, 18), width=1)
+    d.rounded_rectangle([x, y, x + w - 1, y + h - 1], radius=radius, fill=rgba((255, 255, 255), 6), outline=rgba(PRINT, 58), width=1)
     if title is not None:
-        d.rounded_rectangle([x + 16, y + BAND / 2 - 7, x + 19, y + BAND / 2 + 7], radius=1, fill=rgba(RED))
-        f = font(FONT_SEMI, 16)
-        tw = tracked(d, (x + 28, y + BAND / 2 + 1), title, f, rgba(PRINT), track=2.6, anchor="lm")
+        f = font(FONT_SEMI, 15)
+        tw = text_w(title, f, 2.4)
+        d.rectangle([x + 12, y + 7, x + 12 + tw + 18, y + BAND - 6], fill=rgba(PRINT, 236))
+        tracked(d, (x + 21, y + BAND / 2 + 1), title, f, rgba((14, 14, 16)), track=2.4, anchor="lm")
         if sub:
-            tracked(d, (x + 28 + tw + 14, y + BAND / 2 + 1), sub, font(FONT_MED, 13), rgba(MUTED), track=0.6, anchor="lm")
+            tracked(d, (x + 12 + tw + 30, y + BAND / 2 + 1), sub.upper(), font(FONT_MED, 12), rgba(MUTED), track=1.4, anchor="lm")
+
+
+def screen(im, x, y, w, h, radius=6, bezel=5):
+    """a green phosphor screen: a dark bezel, the glass with a faint glow in its middle, scanlines, a glint"""
+    x, y, w, h = int(x), int(y), int(w), int(h)
+    im.alpha_composite(soft_shadow(im.size, [x - 1, y + 1, x + w + 1, y + h + 3], radius + 2, 170, 3))
+    d = BlendDraw(im)
+    d.rounded_rectangle([x - 2, y - 2, x + w + 1, y + h + 1], radius=radius + 2, fill=rgba((44, 44, 48)), outline=rgba((8, 8, 10)), width=1)
+    d.line([(x + radius, y - 1), (x + w - radius, y - 1)], fill=rgba(PRINT, 40), width=1)
+    gx, gy, gw, gh = x + bezel - 2, y + bezel - 2, w - 2 * bezel + 4, h - 2 * bezel + 4
+    yy, xx = np.mgrid[0:gh, 0:gw].astype(np.float32)
+    t = np.clip(np.hypot((xx - gw / 2) / (gw * 0.62), (yy - gh / 2) / (gh * 0.75)), 0, 1)[..., None]
+    mid = np.asarray(mix(GLASS, PHOS_DIM, 0.30), np.float32)
+    edge = np.asarray((2, 6, 4), np.float32)
+    glass = np.uint8(mid * (1 - t) + edge * t)
+    glass[::3, :, :] = (glass[::3, :, :].astype(np.float32) * 0.62).astype(np.uint8)       # scanlines
+    gl = Image.fromarray(glass, "RGB").convert("RGBA")
+    m = Image.new("L", (gw, gh), 0)
+    ImageDraw.Draw(m).rounded_rectangle([0, 0, gw - 1, gh - 1], radius=max(2, radius - 2), fill=255)
+    gl.putalpha(m)
+    im.alpha_composite(gl, (gx, gy))
+    d = BlendDraw(im)
+    d.rounded_rectangle([gx, gy, gx + gw - 1, gy + gh - 1], radius=max(2, radius - 2), outline=rgba((0, 0, 0), 200), width=2)
+    # a soft glint across the top left of the glass
+    gli = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    ImageDraw.Draw(gli).ellipse([gx - gw * 0.1, gy - gh * 0.9, gx + gw * 0.55, gy + gh * 0.28], fill=(255, 255, 255, 9))
+    im.alpha_composite(gli.filter(ImageFilter.GaussianBlur(6)))
+    return gx, gy, gw, gh
 
 
 def inset(im, x, y, w, h, radius=8):
+    return screen(im, x, y, w, h, radius=radius)
+
+
+def glow_text(im, xy, text, fnt, colour=PHOS, anchor="lm", glow=110):
+    """phosphor text: the letters over a soft halo of themselves"""
+    layer = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    ImageDraw.Draw(layer).text(xy, text, font=fnt, fill=rgba(colour, glow), anchor=anchor)
+    im.alpha_composite(layer.filter(ImageFilter.GaussianBlur(2.2)))
+    BlendDraw(im).text(xy, text, font=fnt, fill=rgba(colour), anchor=anchor)
+
+
+SEG = {"0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd", "6": "afgedc", "7": "abc", "8": "abcdefg",
+       "9": "abcdfg"}
+
+
+def seven_seg(d, x, y, w, h, ch, on, off):
+    """one seven-segment digit in a box w x h at (x, y)"""
+    t = max(2, int(w * 0.2))
+    segs = {"a": [(x + t, y), (x + w - t, y + t)], "g": [(x + t, y + h / 2 - t / 2), (x + w - t, y + h / 2 + t / 2)],
+            "d": [(x + t, y + h - t), (x + w - t, y + h)], "f": [(x, y + t), (x + t, y + h / 2 - t / 2)],
+            "b": [(x + w - t, y + t), (x + w, y + h / 2 - t / 2)], "e": [(x, y + h / 2 + t / 2), (x + t, y + h - t)],
+            "c": [(x + w - t, y + h / 2 + t / 2), (x + w, y + h - t)]}
+    for s, box in segs.items():
+        d.rectangle(box, fill=on if s in SEG.get(ch, "") else off)
+
+
+def led_window(im, x, y, w, h, digits):
+    """the smoked red window at the left of the faceplate, with the page number in red segments"""
     d = BlendDraw(im)
-    d.rounded_rectangle([x, y, x + w, y + h], radius=radius, fill=rgba(LCD_BG), outline=rgba(EDGE, 26), width=1)
+    d.rounded_rectangle([x, y, x + w, y + h], radius=3, fill=rgba((34, 6, 8)), outline=rgba((6, 6, 8)), width=2)
+    layer = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    ld = ImageDraw.Draw(layer)
+    dw, dh = 11, h - 14
+    x0 = x + (w - (len(digits) * dw + (len(digits) - 1) * 5)) / 2
+    for k, ch in enumerate(digits):
+        seven_seg(ld, x0 + k * (dw + 5), y + 7, dw, dh, ch, (255, 60, 48, 255), (70, 14, 14, 255))
+    im.alpha_composite(layer.filter(ImageFilter.GaussianBlur(1.8)))
+    im.alpha_composite(layer)
+    d = BlendDraw(im)
+    d.line([(x + 3, y + 3), (x + w - 3, y + 3)], fill=rgba((255, 255, 255), 30), width=1)
 
 
 def wordmark(d, x, cy):
@@ -420,23 +540,35 @@ def crate_icon(d, x, y, s, col):
     d.ellipse([x + s * 0.45, y - s * 0.15, x + s * 0.55, y - s * 0.05], fill=col)
 
 
+PAGE_NO = {"": 1, "SPECTRAL": 2, "MIXERS": 3, "FREE FILTER": 4, "PLAY": 5, "SAMPLE": 6}
+
+
+def screw(d, cx, cy, r=5):
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=rgba((70, 70, 74)), outline=rgba((10, 10, 12)), width=1)
+    d.line([(cx - r * 0.6, cy - r * 0.6), (cx + r * 0.6, cy + r * 0.6)], fill=rgba((16, 16, 18)), width=2)
+
+
 def header(im, page, hint=""):
-    """the bar every page shares: the STRAIN wordmark, the maker, the page's name and a hint"""
+    """the faceplate's top strip: the red page window, the STRAIN wordmark, the maker, and the page on a little screen"""
     x, y, w, h = 10, 8, W - 20, 44
-    im.alpha_composite(soft_shadow(im.size, [x, y + 3, x + w, y + h + 4], 12, 140, 5))
-    im.alpha_composite(rounded_fill(w, h, 12, (42, 42, 46), (32, 32, 36)), (x, y))
     d = BlendDraw(im)
-    d.rounded_rectangle([x, y, x + w - 1, y + h - 1], radius=12, outline=rgba(EDGE, 24), width=1)
-    right = wordmark(d, 26, y + h / 2 - 2)
-    tracked(d, (right + 16, y + h / 2 - 7), "SAMPLE STRAIN", font(FONT_SEMI, 11), rgba(PRINT_SOFT), track=2.4, anchor="lm")
+    d.rectangle([x, y, x + w - 1, y + h - 1], fill=rgba((12, 12, 14)))
+    d.line([(x, y + h - 1), (x + w - 1, y + h - 1)], fill=rgba(PRINT, 50), width=1)
+    led_window(im, 20, y + 5, 44, h - 10, "%02d" % PAGE_NO.get(page, 1))
+    d = BlendDraw(im)
+    right = wordmark(d, 78, y + h / 2 - 2)
+    tracked(d, (right + 16, y + h / 2 - 7), "SAMPLE STRETCHER", font(FONT_SEMI, 11), rgba(PRINT_SOFT), track=2.2, anchor="lm")
     tracked(d, (right + 16, y + h / 2 + 8), "GREASYCRATEZ", font(FONT_SEMI, 11), rgba(RED), track=2.4, anchor="lm")
     if page:
-        f = font(FONT_SEMI, 18)
-        pw = tracked(d, (W - 28, y + h / 2), page, f, rgba(PRINT), track=3.0, anchor="rm")
+        sw_ = 236
+        gx, gy, gw, gh = screen(im, W - 22 - sw_, y + 5, sw_, h - 10, radius=4, bezel=4)
+        glow_text(im, (gx + 10, gy + gh / 2), "PAGE %d" % PAGE_NO[page], mono(13), PHOS_MID)
+        glow_text(im, (gx + gw - 10, gy + gh / 2), page, mono(16, True), PHOS, anchor="rm")
         if hint:
-            tracked(d, (W - 28 - pw - 18, y + h / 2 + 1), hint, font(FONT_MED, 13), rgba(MUTED), track=0.8, anchor="rm")
+            d = BlendDraw(im)
+            tracked(d, (W - 22 - sw_ - 18, y + h / 2 + 1), hint.upper(), font(FONT_MED, 12), rgba(MUTED), track=1.4, anchor="rm")
     else:
-        crate_icon(d, W - 60, y + 18, 28, rgba(MUTED))
+        crate_icon(d, W - 62, y + 18, 26, rgba(PRINT_SOFT))
 
 
 def name_under(d, wd, text, colour=PRINT):
@@ -452,11 +584,10 @@ def notes(d, x, y, lines, colour=MUTED, size=14, step=19):
 
 
 def value_pill(pw):
-    """the dark well the MPC prints a value into"""
-    big = Image.new("RGBA", (pw * SS, VAL_H * SS), (0, 0, 0, 0))
-    d = ImageDraw.Draw(big)
-    d.rounded_rectangle([0, 0, pw * SS - 1, VAL_H * SS - 1], radius=SS * 6, fill=(13, 13, 15, 255), outline=(60, 60, 66, 255), width=SS)
-    return downsample(big, pw, VAL_H)
+    """the little screen the MPC prints a value into"""
+    im = Image.new("RGBA", (pw + 6, VAL_H + 6), (0, 0, 0, 0))
+    screen(im, 3, 3, pw, VAL_H, radius=4, bezel=3)
+    return im.crop((3, 3, 3 + pw, 3 + VAL_H))
 
 
 def badge(d, x, y):
@@ -479,6 +610,30 @@ def badge(d, x, y):
 #   wave   dict(x, y, colw, h, strip)               the waveform columns under a touch shield
 # Each widget may carry "label" (printed under it) and "dark" (light text on a dark ground).
 # ------------------------------------------------------------------------------------------------------------------
+# Knob caps, by the bank they sit in (a sampler's panel colour-codes its sections)
+CAP_OF = {"Stretch": "orange", "FFT Size": "orange", "Window": "orange", "Level": "cream",
+          "Start": "green", "End": "green", "Playhead": "green", "Direction": "green",
+          "Pitch Shift": "cream", "Freq Shift": "cream", "Spread": "cream", "Binaural": "cream",
+          "Tonal/Noise": "green", "T/N Bandwidth": "green", "Compress": "green", "Smooth": "green",
+          "Harm Count": "orange", "Harm Base": "orange", "Harm Bandwidth": "orange",
+          "Low Cut": "green", "High Cut": "green", "Damp": "green",
+          "Attack": "green", "Release": "green", "Velocity": "green", "Voices": "green",
+          "Root Key": "cream", "Bend Range": "cream", "Width": "orange", "Glide": "orange", "Mod Depth": "orange",
+          "Browse": "cream"}
+
+
+def cap_of(wd):
+    if wd["param"].startswith("Ratio "):
+        return "cream"
+    if wd["param"] == "Level" and wd.get("cw") == 150:
+        return "orange"                                  # PLAY's OUTPUT bank is all orange
+    return CAP_OF.get(wd["param"], "cream")
+
+
+def knob_png(wd):
+    return "knob_%d_%s.png" % (wd["size"], cap_of(wd))
+
+
 def control_box(wd):
     """the control itself (knob face, fader, toggle), without its value line"""
     k = wd["kind"]
@@ -573,10 +728,9 @@ def main_widgets():
 def draw_main():
     im = panel()
     header(im, "")
-    d = BlendDraw(im)
-    d.rounded_rectangle([372, HDR_Y + 4, 950, HDR_Y + HDR_H - 4], radius=4, fill=rgba(LCD_BG), outline=rgba(PRINT_SOFT, 130), width=2)
-    # waveform display: the sample on the rack, a ruler under it like a tape measure pulled out
-    inset(im, WV_X, WV_Y, WV_W, WV_H)
+    screen(im, 372, HDR_Y + 5, 578, HDR_H - 10, radius=4, bezel=4)
+    # the waveform screen: the sample in phosphor green, a ruler under it, legends in the corners
+    gx, gy, gw, gh = screen(im, WV_X, WV_Y, WV_W, WV_H)
     d = BlendDraw(im)
     mid = WAVE_Y0 + WAVE_H // 2
     x0, x1 = WAVE_X0, WAVE_X0 + WAVE_COLW * WAVE_COLS
@@ -584,16 +738,26 @@ def draw_main():
     for k in range(41):
         x = x0 + k * (x1 - x0) / 40.0
         tall = 9 if k % 10 == 0 else (6 if k % 2 == 0 else 3)
-        d.line([(x, ry), (x, ry + tall)], fill=rgba(PRINT_SOFT, 150 if k % 10 == 0 else 80), width=1)
+        d.line([(x, ry), (x, ry + tall)], fill=rgba(PHOS_MID, 220 if k % 10 == 0 else 130), width=1)
         if k % 10 == 0:
-            d.line([(x, WAVE_Y0 - 4), (x, WAVE_Y0 + WAVE_H)], fill=rgba(LCD_TEXT, 16), width=1)
+            d.line([(x, WAVE_Y0 - 4), (x, WAVE_Y0 + WAVE_H)], fill=rgba(PHOS, 22), width=1)
             lab = "%d%%" % (k * 10 // 4)
             if k < 40:
-                tracked(d, (x + 4, ry + 7), lab, font(FONT_SEMI, 11), rgba(LCD_TEXT, 120), track=0.8, anchor="lm")
+                d.text((x + 4, ry + 7), lab, font=mono(10), fill=rgba(PHOS_MID), anchor="lm")
             else:
-                tracked(d, (x - 4, ry + 7), lab, font(FONT_SEMI, 11), rgba(LCD_TEXT, 120), track=0.8, anchor="rm")
-    d.line([(x0, ry), (x1, ry)], fill=rgba(PRINT_SOFT, 90), width=1)
-    d.line([(x0, mid), (x1, mid)], fill=rgba(LCD_TEXT, 26), width=1)
+                d.text((x - 4, ry + 7), lab, font=mono(10), fill=rgba(PHOS_MID), anchor="rm")
+    d.line([(x0, ry), (x1, ry)], fill=rgba(PHOS_MID, 150), width=1)
+    d.line([(x0, mid), (x1, mid)], fill=rgba(PHOS, 34), width=1)
+    glow_text(im, (x0, WV_Y + WV_H - 16), "WAVEFORM DISPLAY", mono(11), PHOS_MID, glow=70)
+    d = BlendDraw(im)
+    lx = x1 - 4
+    d.text((lx, WV_Y + WV_H - 16), "OUT", font=mono(11), fill=rgba(PHOS_MID), anchor="rm")
+    lx -= 30
+    d.rectangle([lx - 8, WV_Y + WV_H - 21, lx, WV_Y + WV_H - 11], fill=rgba(PHOS_DIM))
+    lx -= 16
+    d.text((lx, WV_Y + WV_H - 16), "RANGE", font=mono(11), fill=rgba(PHOS_MID), anchor="rm")
+    lx -= 46
+    d.rectangle([lx - 8, WV_Y + WV_H - 21, lx, WV_Y + WV_H - 11], fill=rgba(PHOS))
     # transport
     card(im, TR_X, WV_Y, TR_W, WV_H, "TRANSPORT")
     # the chain
@@ -608,8 +772,8 @@ def draw_main():
         if k == 5:
             d.line([(x, CH_Y + 8), (x, CH_Y + CH_H - 8)], fill=rgba(RED, 200), width=2)
         else:
-            d.line([(x - 5, y), (x + 3, y)], fill=rgba(PRINT_SOFT, 200), width=2)
-            d.line([(x, y - 4), (x + 4, y), (x, y + 4)], fill=rgba(PRINT_SOFT, 200), width=2)
+            d.line([(x - 5, y), (x + 3, y)], fill=rgba(PRINT, 170), width=2)
+            d.line([(x, y - 4), (x + 4, y), (x, y + 4)], fill=rgba(PRINT, 170), width=2)
     # STRETCH and RANGE cards
     card(im, 10, MK_Y, 624, HT - 8 - MK_Y, "STRETCH", "how slow, how smeared")
     card(im, 646, MK_Y, 624, HT - 8 - MK_Y, "RANGE", "where it plays, how it crawls")
@@ -807,30 +971,38 @@ def draw_play():
     header(im, "PLAY", "the instrument")
     for i, (title, _) in enumerate(PL_CARDS):
         card(im, *pl_card_rect(i), title=title)
+    # HOW TO STRAIN: an index page on the green screen, like a 1980s sampling computer's menu
     x0, w = 782, W - 10 - 782
-    card(im, x0, 60, w, HT - 68, "HOW TO STRAIN")
+    gx, gy, gw, gh = screen(im, x0, 60, w, HT - 68, radius=10, bezel=8)
+    f, fb = mono(13), mono(13, True)
+    lx = gx + 18
+    glow_text(im, (lx, gy + 20), "INDEX  SAMPLE STRAIN", fb, PHOS)
+    glow_text(im, (gx + gw - 18, gy + 20), "PAGE 5", f, PHOS_MID, anchor="rm")
     d = BlendDraw(im)
-    rows = [("KEYS", "each key plays the stretch at its pitch;"),
-            ("", "ROOT KEY plays the sample's own pitch"),
-            ("PLAY", "plays ROOT KEY with no key held, like a"),
-            ("", "transport; keys play along with it"),
-            ("VOICES", "up to 8 at once; the oldest gives way"),
-            ("FREEZE", "the playhead stops, the sound holds still"),
-            ("PLAYHEAD", "Free always moves, Held only while notes"),
-            ("", "sound, Retrig also starts again at START"),
+    d.line([(lx, gy + 33), (gx + gw - 18, gy + 33)], fill=rgba(PHOS_MID, 200), width=1)
+    rows = [("KEYS", "each key plays the stretch at"), ("", "its pitch; ROOT KEY is the sample's own"),
+            ("PLAY", "plays ROOT KEY with no key held,"), ("", "like a transport; keys play along"),
+            ("VOICES", "up to 8; the oldest gives way"),
+            ("FREEZE", "the playhead stops, the sound holds"),
+            ("PLAYHEAD", "Free always moves, Held only while"), ("", "notes sound, Retrig restarts at START"),
             ("CC 64", "the sustain pedal holds notes"),
             ("MOD", "the mod wheel adds SPREAD (MOD DEPTH)"),
-            ("FFT", "small = clear, big = smeared; a change of"),
-            ("", "size fades out and back in")]
-    cf, nf = font(FONT_SEMI, 14), font(FONT_MED, 15)
-    y = 60 + BAND - 18
+            ("FFT", "small = clear, big = smeared;"), ("", "a new size fades out and back in")]
+    y = gy + 52
     for c, n in rows:
-        y += 40 if c else 21
         if c:
-            d.rounded_rectangle([x0 + 14, y, x0 + 100, y + 24], radius=7, fill=rgba(RED, 40), outline=rgba(RED), width=1)
-            tracked(d, (x0 + 57, y + 12), c, cf, rgba(PRINT), track=1.0)
-        d.text((x0 + 112, y + 2), n, font=nf, fill=rgba(PRINT, 240))
-    badge(d, x0 + 26, HT - 84)
+            y += 8
+            glow_text(im, (lx, y), (c + " ").ljust(10, "."), fb, PHOS, glow=80)
+        BlendDraw(im).text((lx + 92, y), n, font=f, fill=rgba(PHOS_MID if not c else PHOS), anchor="lm")
+        y += 21
+    d = BlendDraw(im)
+    yb = gy + gh - 52
+    d.line([(lx, yb - 12), (gx + gw - 18, yb - 12)], fill=rgba(PHOS_MID, 160), width=1)
+    glow_text(im, (lx, yb + 4), "USER NAME : GREASYCRATEZ", f, PHOS_MID, glow=70)
+    glow_text(im, (lx, yb + 26), "COMMAND   :", fb, PHOS, glow=80)
+    d = BlendDraw(im)
+    cxp = lx + d.textlength("COMMAND   : ", font=fb)
+    d.rectangle([cxp, yb + 19, cxp + 9, yb + 33], fill=rgba(PHOS))
     return im
 
 
@@ -871,23 +1043,23 @@ def draw_sample():
     header(im, "SAMPLE", "any WAV on any drive")
     card(im, 10, 60, 790, HT - 68, "BROWSER")
     card(im, SR_X0, 60, W - 10 - SR_X0, HT - 68, "NOW PLAYING")
+    screen(im, LCD_X0, LCD_Y0, LCD_X1 - LCD_X0, LCD_Y1 - LCD_Y0)
     d = BlendDraw(im)
-    inset(im, LCD_X0, LCD_Y0 - 0, LCD_X1 - LCD_X0, LCD_Y1 - LCD_Y0)
-    d = BlendDraw(im)
-    d.line([(LCD_X0 + 14, LINE_Y0 - 6), (LCD_X1 - 14, LINE_Y0 - 6)], fill=rgba(LCD_TEXT, 60), width=1)
+    d.line([(LCD_X0 + 14, LINE_Y0 - 6), (LCD_X1 - 14, LINE_Y0 - 6)], fill=rgba(PHOS_MID, 150), width=1)
     yc = LINE_Y0 + 3 * LINE_H
-    d.rounded_rectangle([LCD_X0 + 10, yc + 3, LCD_X1 - 10, yc + LINE_H - 3], radius=4, fill=rgba(mix(LCD_BG, RED, 0.22)),
-                        outline=rgba(RED, 200), width=2)
-    d.polygon([(LCD_X0 + 18, yc + LINE_H / 2 - 7), (LCD_X0 + 28, yc + LINE_H / 2), (LCD_X0 + 18, yc + LINE_H / 2 + 7)], fill=rgba(RED))
+    # the cursor line: an inverse-video bar, dimmed so the name on it still reads
+    d.rectangle([LCD_X0 + 10, yc + 3, LCD_X1 - 10, yc + LINE_H - 3], fill=rgba(PHOS, 38), outline=rgba(PHOS, 210), width=1)
+    d.rectangle([LCD_X0 + 16, yc + 10, LCD_X0 + 28, yc + LINE_H - 10], fill=rgba(PHOS))
     for k in range(6):
         if k not in (2, 3):
             y = LINE_Y0 + (k + 1) * LINE_H
-            d.line([(LCD_X0 + 40, y), (LCD_X1 - 40, y)], fill=rgba(LCD_TEXT, 18), width=1)
-    tracked(d, (405, HT - 26), "TOUCH A LINE TO OPEN THAT FOLDER OR LOAD THAT WAV  -  BACK GOES UP", font(FONT_MED, 13), rgba(PRINT, 230),
+            for xx in range(LCD_X0 + 40, LCD_X1 - 40, 6):
+                d.point((xx, y), fill=rgba(PHOS_MID, 110))
+    tracked(d, (405, HT - 26), "TOUCH A LINE TO OPEN THAT FOLDER OR LOAD THAT WAV  -  BACK GOES UP", font(FONT_MED, 13), rgba(PRINT, 210),
             track=1.4)
-    inset(im, SR_X0 + 14, 98, W - 10 - SR_X0 - 28, 146)
+    screen(im, SR_X0 + 14, 98, W - 10 - SR_X0 - 28, 146)
     d = BlendDraw(im)
-    d.line([(SW_X0, SW_Y0 + SW_H // 2), (SW_X0 + SW_COLW * WAVE_COLS, SW_Y0 + SW_H // 2)], fill=rgba(LCD_TEXT, 30), width=1)
+    d.line([(SW_X0, SW_Y0 + SW_H // 2), (SW_X0 + SW_COLW * WAVE_COLS, SW_Y0 + SW_H // 2)], fill=rgba(PHOS, 36), width=1)
     notes(d, SR_X0 + 22, 306, ["PLACES: Factory Samples, 'Strain Samples' and the",
                                "root of this plugin's drive, every USB / SD drive.",
                                "WAV only (AIFF / MP3 / FLAC are counted, not listed),",
@@ -933,7 +1105,7 @@ def acts(overlay, qlink=True, double_click=True):
 def def_name(wd):
     k = wd["kind"]
     if k == "knob":
-        return "knob_%d_%d" % (wd["size"], wd["cw"])     # (the pill width follows cw)
+        return "knob_%d_%d_%s" % (wd["size"], wd["cw"], cap_of(wd))     # (the pill width follows cw)
     if k == "fader":
         return "fader_%d_%d" % (wd["h"], wd["cw"])
     if k == "toggle":
@@ -948,7 +1120,7 @@ def cell_def(wd):
     value_y = h - VAL_H
     if k == "knob":
         size = wd["size"]
-        ctrl = entry("knob", "Knob", knob_filmstrip_data("knob_%d.png" % size, 127), "%d 0 %d %d" % ((w - size) // 2, size, size),
+        ctrl = entry("knob", "Knob", knob_filmstrip_data(knob_png(wd), 127), "%d 0 %d %d" % ((w - size) // 2, size, size),
                      "No", "Show", "Always")
         ov = "knob overlay"
     elif k == "fader":
@@ -960,7 +1132,7 @@ def cell_def(wd):
                      "%d %d %d %d" % ((w - wd["w"]) // 2, (wd["slot"] - wd["h"]) // 2, wd["w"], wd["h"]), "No", "Show", "Always")
         ov = None
     children = [focus_child(w, h), ctrl,
-                entry("value", "Label", label("Value", argb(PRINT), 20.0 if pill_w(wd) >= 90 else 18.0),
+                entry("value", "Label", label("Value", argb(PHOS), 20.0 if pill_w(wd) >= 90 else 18.0),
                       "%d %d %d %d" % ((w - pill_w(wd)) // 2, value_y, pill_w(wd), VAL_H),
                       "No", "Show", "Always")]
     return component_definition(acts(ov) if ov else [], children, "00000000")
@@ -1156,13 +1328,13 @@ def render_preview(bg, widgets, assets, info, qrects):
         if k in ("knob", "fader", "toggle"):
             x0, y0, w, h = control_box(wd)
             if k == "knob":
-                im.alpha_composite(frame(assets["knob_%d.png" % wd["size"]], int(round(norm(p) * 126)), 127), (x0, y0))
+                im.alpha_composite(frame(assets[knob_png(wd)], int(round(norm(p) * 126)), 127), (x0, y0))
             elif k == "fader":
                 im.alpha_composite(frame(assets["fader_%d.png" % wd["h"]], int(round(norm(p) * 100)), 101), (x0, y0))
             else:
                 im.alpha_composite(assets["toggle_%s_%d.png" % ("on" if norm(p) >= 0.5 else "off", wd["w"])], (x0, wd["cy"] - wd["h"] // 2))
             px, py = pill_xy(wd)
-            tracked(d, (px + pill_w(wd) / 2, py + VAL_H / 2), text(p) if k != "toggle" else ("On" if norm(p) >= 0.5 else "Off"), vf, rgba(PRINT), track=0.5)
+            tracked(d, (px + pill_w(wd) / 2, py + VAL_H / 2), text(p) if k != "toggle" else ("On" if norm(p) >= 0.5 else "Off"), vf, rgba(PHOS), track=0.5)
         elif k == "switch":
             im.alpha_composite(assets[wd["img"] + ("_on.png" if norm(p) >= 0.5 else "_off.png")], (wd["x"], wd["y"]))
         elif k == "radio":
@@ -1233,8 +1405,8 @@ def main():
     for wd in allw:
         k = wd["kind"]
         if k == "knob":
-            if "knob_%d.png" % wd["size"] not in assets:
-                save("knob_%d.png" % wd["size"], knob_strip(wd["size"]))
+            if knob_png(wd) not in assets:
+                save(knob_png(wd), knob_strip(wd["size"], cap_of(wd)))
         elif k == "fader":
             if "fader_%d.png" % wd["h"] not in assets:
                 save("fader_%d.png" % wd["h"], fader_strip(wd["h"]))

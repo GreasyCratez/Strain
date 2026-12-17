@@ -89,7 +89,10 @@ playhead: that would mean notifying the host continuously from a background thre
 ## The panel
 
 `tools/make_skin.py` draws every page from one layout table per page, so TUI.json and the previews share the same
-geometry. The drawing is flat and clean: graphite cards, bone print, red as the one accent, smooth black knobs.
+geometry. Since the 90's sampler reskin (2026-12-14) it is drawn as a rack sampler: a black faceplate with white
+silkscreen and white legend labels, coloured knob caps on knurled skirts (orange, green, cream by bank: `CAP_OF`),
+rubber keys with red LEDs (a lit key also turns red), a red seven-segment page number, and every display a green
+phosphor screen (`screen()`: bezel, glass, scanlines). The layout and every display are the same as the 0.3 skin.
 Translucent ink is drawn through `BlendDraw`, which composites a layer: PIL's own draw on an RGBA image replaces
 pixels instead of blending, so a faint line comes out solid once flattened.
 

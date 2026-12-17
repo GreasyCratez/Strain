@@ -50,6 +50,8 @@ orange frame shows the selected bank. Touch a control to select its bank. Double
 
 | Bank | 1 | 2 | 3 | 4 |
 |---|---|---|---|---|
+| 0.3.6 | MPC Key 61 | 3.11.0.12 | 2026-12-17 |
+| 0.3.5 | MPC Key 61 | 3.10.1.12 | 2026-12-14 |
 | STRETCH | Stretch | FFT Size | Window | Level |
 | RANGE | Start | End | Playhead | Direction |
 
@@ -144,13 +146,17 @@ All GreasyCratez plugins: [greasy.wtf/cratez](https://greasy.wtf/cratez).
   algorithm. The Paul window follows the public-domain `paulstretch_python`. No code is copied from Paulstretch or
   from PaulXStretch (GPL v3). PaulXStretch was a reference only for the list of stages.
 * Not affiliated with or endorsed by the authors of Paulstretch or PaulXStretch.
-* Fonts in `tools/fonts`: Barlow Semi Condensed ([OFL](tools/fonts/OFL.txt)) and Montserrat
-  ([OFL](tools/fonts/OFL-Montserrat.txt)). The skin tool uses them to draw the images. The plugin does not contain
+* Fonts in `tools/fonts`: Barlow Semi Condensed ([OFL](tools/fonts/OFL.txt)), Montserrat
+  ([OFL](tools/fonts/OFL-Montserrat.txt)), Silkscreen ([OFL](tools/fonts/OFL-Silkscreen.txt)) and DejaVu Sans Mono
+  ([Bitstream Vera / DejaVu licence](tools/fonts/LICENSE-DejaVu.txt)). The skin tool uses them to draw the images. The plugin does not contain
   the font files.
 * No files from MPC firmware or from Steinberg's VST SDK. Strain uses the MPC Plugin SDK framework.
 
 ## Changes
 
+* **0.3.6** (2026-12-16) Broken Choir and Last Breath no longer lean left (they were +2.4 dB and +1.7 dB louder on the left, measured
+  with the built-in samples). A small balance trim by program number is applied after the engine; their sound and all
+  parameters are unchanged.
 * **0.3.5** (2026-12-12) Picking a preset in the MPC's PRESET menu now moves the knobs on the screen to the preset's
   values. Before, the sound changed but the knobs kept showing the old settings. Sound and parameters unchanged.
 * **0.3.3** New defaults that play the sample: STRETCH 1x, FFT SIZE 2K, PLAYHEAD Retrig, ATTACK 5 ms, RELEASE

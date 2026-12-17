@@ -264,7 +264,31 @@ public:
             else if (m.isController() && m.controller() == 1) { modWheel_ = (float)m.controllerValue() / 127.0f; engine_.set(settings()); }
         }
         if (pos < n) engine_.process(outL + pos, outR + pos, n - pos);
+        applyLeanTrim(outL, outR, n);
     }
+
+    // 0.3.6: two factory programs leaned left (measured with the built-in samples: summed L/R RMS of notes 48/60/72,
+    // 10log10(L/R) = +2.4 dB Broken Choir, +1.7 dB Last Breath). Their harmonics / noise stages keep the sample's own
+    // channel balance, and there is no pan parameter (the parameter list is permanent), so a measured balance trim
+    // by program index is applied last: the loud side comes down half the figure, the quiet side goes up half of it.
+    // Only for the factory index, and only that program; everything else passes untouched.
+    static float leanTrimDb(int prog)
+    {
+        static const float kLeanTrimDb[12] = { 0, 0, 0, 0, 2.4f, 1.7f, 0, 0, 0, 0, 0, 0 };   // + = left was louder
+        return prog >= 0 && prog < 12 ? kLeanTrimDb[prog] : 0.0f;
+    }
+    void applyLeanTrim(float* outL, float* outR, int n)
+    {
+        const float t = leanTrimDb(currentProgram()) * 0.5f;
+        const float tgtL = t == 0.0f ? 1.0f : std::pow(10.0f, -t / 20.0f);
+        const float tgtR = t == 0.0f ? 1.0f : std::pow(10.0f, t / 20.0f);
+        if (gL_ == tgtL && gR_ == tgtR) { if (tgtL == 1.0f && tgtR == 1.0f) return; }
+        const float dL = (tgtL - gL_) / (float)n, dR = (tgtR - gR_) / (float)n;   // ramp over the block: no click
+        float a = gL_, b = gR_;
+        for (int i = 0; i < n; ++i) { a += dL; b += dR; outL[i] *= a; outR[i] *= b; }
+        gL_ = tgtL; gR_ = tgtR;
+    }
+    float gL_ = 1.0f, gR_ = 1.0f;
 
     bool formatValue(int index, float v, std::string& out) override
     {
@@ -377,7 +401,7 @@ private:
         i.name = "Strain";
         i.vendor = "GreasyCratez";
         i.uniqueId = MPC_FOURCC('S', 't', 'r', 'n');   // == "uid" in plugin.json
-        i.version = 3050;
+        i.version = 3060;
         i.isInstrument = true;
         i.numInputs = 0;
         i.numOutputs = 2;
