@@ -50,8 +50,6 @@ orange frame shows the selected bank. Touch a control to select its bank. Double
 
 | Bank | 1 | 2 | 3 | 4 |
 |---|---|---|---|---|
-| 0.3.6 | MPC Key 61 | 3.11.0.12 | 2026-12-17 |
-| 0.3.5 | MPC Key 61 | 3.10.1.12 | 2026-12-14 |
 | STRETCH | Stretch | FFT Size | Window | Level |
 | RANGE | Start | End | Playhead | Direction |
 
@@ -115,10 +113,12 @@ From [tested.json](tested.json):
 
 | Version | Device | MPC OS | Date |
 |---|---|---|---|
+| 0.3.6 | MPC Key 61 | 3.11.0.12 | 2026-12-17 |
+| 0.3.5 | MPC Key 61 | 3.10.1.12 | 2026-12-14 |
 | 0.3.3 | MPC Key 61 | 3.10.1.12 | 2026-12-05 |
 | 0.3.2 | MPC Key 61 | 3.10.1.12 | 2026-12-05 |
 
-The release files of 0.3.3 are byte-identical to the copy tested on the MPC.
+0.3.7 only adds the Sounds mode tile and Track Edit icon to 0.3.6 and has not been on an MPC itself.
 
 ## Build from source
 
@@ -154,6 +154,7 @@ All GreasyCratez plugins: [greasy.wtf/cratez](https://greasy.wtf/cratez).
 
 ## Changes
 
+* **0.3.7** (2026-12-21) Sounds mode tile and Track Edit icon added. Sound, parameters and Q-Links unchanged. 0.3.7 only adds the tile and icon to 0.3.6, which was tested on the MPC Key 61.
 * **0.3.6** (2026-12-16) Broken Choir and Last Breath no longer lean left (they were +2.4 dB and +1.7 dB louder on the left, measured
   with the built-in samples). A small balance trim by program number is applied after the engine; their sound and all
   parameters are unchanged.

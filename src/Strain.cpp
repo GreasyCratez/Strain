@@ -401,7 +401,7 @@ private:
         i.name = "Strain";
         i.vendor = "GreasyCratez";
         i.uniqueId = MPC_FOURCC('S', 't', 'r', 'n');   // == "uid" in plugin.json
-        i.version = 3060;
+        i.version = 3070;
         i.isInstrument = true;
         i.numInputs = 0;
         i.numOutputs = 2;
