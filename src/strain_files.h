@@ -18,9 +18,14 @@
 #include <vector>
 #if !defined(_WIN32)
 #include <dirent.h>
+#else
+#include "win_files.h"
 #endif
 
 namespace strn {
+#if defined(_WIN32)
+using namespace winfs;
+#endif
 
 inline std::string lowerOf(std::string s) { for (auto& c : s) if (c >= 'A' && c <= 'Z') c = (char)(c - 'A' + 'a'); return s; }
 inline bool endsWithCI(const std::string& s, const char* suf)
@@ -37,7 +42,15 @@ inline std::string stem(const std::string& p)
     return k == std::string::npos ? b : b.substr(0, k);
 }
 // The drive a plugin folder sits on: <drive>/VST2 Plugins/<plugin folder>
-inline std::string driveOf(const std::string& pluginFolder) { return dirOf(dirOf(pluginFolder)); }
+inline std::string driveOf(const std::string& pluginFolder) 
+{
+#if defined(_WIN32)
+    (void)pluginFolder;
+    return winfs::documents();                                       // Program Files cannot be written
+#else
+    return dirOf(dirOf(pluginFolder));
+#endif
+}
 
 inline bool fileExists(const std::string& p)
 {
@@ -46,11 +59,7 @@ inline bool fileExists(const std::string& p)
 }
 inline bool dirExists(const std::string& p)
 {
-#if !defined(_WIN32)
     if (DIR* d = opendir(p.c_str())) { closedir(d); return true; }
-#else
-    (void)p;
-#endif
     return false;
 }
 
@@ -84,7 +93,6 @@ inline std::vector<BrowseEntry> listFolder(const std::string& dir, bool wavsOnly
 {
     std::vector<BrowseEntry> out;
     if (otherAudio) *otherAudio = 0;
-#if !defined(_WIN32)
     DIR* d = opendir(dir.c_str());
     if (!d) return out;
     while (dirent* e = readdir(d))
@@ -113,9 +121,6 @@ inline std::vector<BrowseEntry> listFolder(const std::string& dir, bool wavsOnly
         return lowerOf(a.name) < lowerOf(b.name);
     });
     if (out.size() > kMaxListed) out.resize(kMaxListed);
-#else
-    (void)dir; (void)wavsOnly;
-#endif
     return out;
 }
 
@@ -153,6 +158,8 @@ inline std::vector<BrowseEntry> listPlaces(const std::string& pluginFolder)
             for (auto& n : names) add(n, std::string(root) + "/" + n);
         }
     }
+#else
+    for (const auto& p : winfs::allPlaces()) add(p.first, p.second);
 #endif
     return out;
 }
