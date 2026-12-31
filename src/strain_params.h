@@ -43,7 +43,9 @@ enum P
     kSampleName, kStatus, kInfo,
     // --- the waveform on MAIN: one display parameter per column (worker thread) ------------------------------------
     kWave1,
-    kNumParams = kWave1 + 120
+    // --- 0.3.8: a file of the Banks folder on a knob, for hosts without a touch screen. 0 = none ------------------
+    kBank = kWave1 + 120,
+    kNumParams
 };
 
 constexpr int kBrowseLines = 7;

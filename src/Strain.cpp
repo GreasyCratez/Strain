@@ -23,6 +23,7 @@
 #include "mpc_resources.h"
 #include "strain_files.h"
 #include "strain_params.h"
+#include "gc_banks.h"
 #include "stretch_engine.h"
 
 #include <algorithm>
@@ -205,12 +206,14 @@ public:
             std::snprintf(name, sizeof name, "Wave %03d", c + 1);
             display(id, name, 3 * kWaveLevels - 1);
         }
+        addParam(intParam("bank", "Bank", 0, 99, 0));                                // a file of the Banks folder
         if (numParams() != kNumParams) mpc::log("Strain: parameter count mismatch");
 
         addPrograms();
         pluginDir_ = mpc::detail::computePluginFolder();   // (not mpc::pluginFolder(): its static crashes at unload)
         quietUntil_.store(nowMs() + 2000);
         openFolder("", "");                                 // the places list, before anything is drawn
+        shelf_.look(pluginDir_);                            // the Bank knob's names
         loadDefault();                                      // a sound from the first note; a project's sample replaces it
         waveTick(false);                                    // the waveform, before anything is drawn
         worker_ = std::thread([this] { workerLoop(); });
@@ -347,6 +350,7 @@ public:
             case kBendRange: std::snprintf(buf, sizeof buf, "+-%d st", (int)std::lround(v)); out = buf; return true;
             case kVoices: std::snprintf(buf, sizeof buf, "%d", (int)std::lround(v)); out = buf; return true;
             case kRewind: case kBrUp: case kBrDown: case kBrOpen: case kBrBack: case kSamplePrev: case kSampleNext: out = ""; return true;
+            case kBank: out = shelf_.text((int)std::lround(v)); return true;
             case kBrowse: { std::lock_guard<std::mutex> lk(txt_); out = brPos_; return true; }
             case kBrPath: { std::lock_guard<std::mutex> lk(txt_); out = brPath_; return true; }
             case kSampleName: { std::lock_guard<std::mutex> lk(txt_); out = curName_.empty() ? std::string("(none)") : curName_; return true; }
@@ -379,6 +383,10 @@ public:
         if (len) std::memcpy(out.data() + 8, path.data(), len);
     }
 
+    // a program pick keeps the player's file, so the Bank knob stays on it
+    float bankNow() const { return getNormalised(kBank); }
+    void bankKeep(float v) { setNormalised(kBank, v); }
+
     void loadExtraState(const uint8_t* data, size_t size) override
     {
         quietUntil_.store(nowMs() + 2000);
@@ -401,7 +409,7 @@ private:
         i.name = "Strain";
         i.vendor = "GreasyCratez";
         i.uniqueId = MPC_FOURCC('S', 't', 'r', 'n');   // == "uid" in plugin.json
-        i.version = 3070;
+        i.version = 3080;
         i.isInstrument = true;
         i.numInputs = 0;
         i.numOutputs = 2;
@@ -488,9 +496,10 @@ private:
             std::string want;
             bool fromState = false;
             { std::lock_guard<std::mutex> sl(stateMx_); if (stateSet_) { want = statePath_; stateSet_ = false; fromState = true; } }
-            if (fromState) { defaultDone = true; loadSaved(want); }
+            if (fromState) { defaultDone = true; loadSaved(want); bankPath_ = "?"; }   // (the knob's number again, from the path)
             else if (!defaultDone && nowMs() - started > 400) { defaultDone = true; if (!haveSample_) loadDefault(); }   // (a failed first try)
             browserTick();
+            banksTick();
             shapeTick();
             waveTick(!quiet());
             flushNotifications();
@@ -577,10 +586,29 @@ private:
     void loadSaved(const std::string& path)
     {
         if (path.empty()) { if (!haveSample_) loadDefault(); return; }
-        const std::string found = strn::relocate(path, pluginDir_);
+        std::string found = strn::relocate(path, pluginDir_);
+        if (found.empty()) { shelf_.look(pluginDir_); found = shelf_.path(shelf_.find(path)); }   // the plugin was moved
         if (!found.empty() && loadPath(found)) return;
         if (!haveSample_) loadDefault();
         setStatus("Missing: " + strn::fitText(strn::stem(path), 26));
+    }
+
+    // ----- the Bank knob: a file of the plugin's Banks folder; it follows what is loaded in another way -----------------
+    void lookBanks() { if (shelf_.look(pluginDir_)) markDirty(kBank); }
+    void banksTick()
+    {
+        const int n = bankKnob_.turned(getInt(kBank), quiet());
+        if (n == 0) lookBanks();                            // back at None: look for new files
+        if (n > 0 && !shelf_.path(n).empty()) loadPath(shelf_.path(n));
+        if (!bankKnob_.idle()) return;
+        std::string used;
+        { std::lock_guard<std::mutex> lk(txt_); used = curPath_; }
+        if (used == bankPath_) return;
+        bankPath_ = used;
+        const int place = shelf_.find(used);
+        if (getInt(kBank) != place) set(kBank, (float)place);
+        bankKnob_.set(place);
+        markDirty(kBank);
     }
 
     // ----- the waveform on MAIN and the range line under it -------------------------------------------------------
@@ -827,6 +855,27 @@ private:
     std::string brDir_;
     int brCursor_ = 0, lastBrowse_ = 0;
     std::string brLines_[kBrowseLines], brPath_, brPos_, curPath_, curName_, status_, info_;
+    gcbanks::Shelf shelf_{ gcbanks::wav }; gcbanks::Knob bankKnob_; std::string bankPath_;
 };
 
-GC_PLUGIN_ENTRY(Strain)
+// The entry: GC_PLUGIN_ENTRY's (gc_preset_report.h), with the Bank knob kept over a program pick.
+namespace {
+VstIntPtr strainDispatcher(AEffect* e, VstInt32 opcode, VstInt32 index, VstIntPtr value, void* ptr, float opt)
+{
+    Strain* p = e != nullptr && e->object != nullptr && opcode == effSetProgram ? static_cast<Strain*>(static_cast<mpc::Plugin*>(e->object)) : nullptr;
+    const float bank = p != nullptr ? p->bankNow() : 0.0f;
+    const VstIntPtr r = gc::PresetReporting<Strain>::dispatcher(e, opcode, index, value, ptr, opt);
+    if (p != nullptr) p->bankKeep(bank);
+    return r;
+}
+}  // namespace
+
+extern "C" MPC_EXPORT AEffect* VSTPluginMain(audioMasterCallback host)
+{
+    AEffect* e = gc::PresetReporting<Strain>::create(host);
+    if (e != nullptr) e->dispatcher = &strainDispatcher;
+    return e;
+}
+#if defined(__APPLE__)
+extern "C" MPC_EXPORT AEffect* main_macho(audioMasterCallback host) { return VSTPluginMain(host); }
+#endif

@@ -136,6 +136,7 @@ inline std::vector<BrowseEntry> listPlaces(const std::string& pluginFolder)
         out.push_back(b);
     };
     add("Factory Samples", pluginFolder + "/Content/Samples");
+    add("Banks", pluginFolder + "/Content/Banks");
     const std::string drive = driveOf(pluginFolder);
     if (!drive.empty())
     {

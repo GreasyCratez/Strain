@@ -41,6 +41,10 @@ The same folder works on 32-bit and 64-bit MPCs. To remove Strain, delete the fo
 
 Put your own samples in a folder `Strain Samples` at the root of a drive. The browser shows that folder near the top.
 
+**Or without a touch screen:** put the WAV files in `Content/Banks` inside the plugin folder. On SAMPLE, turn **Bank** (the first
+Q-Link) to a file, and it loads at once. Added files? Turn the knob back to None and it looks again. Updating the plugin replaces
+that folder, so keep a copy of your files.
+
 ## Pages and Q-Links
 
 Each page has its Q-Link banks in horizontal rows of four controls. Each row is one bank, read left to right. The
@@ -90,7 +94,8 @@ orange frame shows the selected bank. Touch a control to select its bank. Double
 
 | Bank | 1 | 2 | 3 | 4 |
 |---|---|---|---|---|
-| SAMPLE | Browse | Start | End | Root Key |
+| SAMPLE | Bank | Browse | Start | End |
+| KEY | Root Key | | | |
 
 **Program mode:**
 
@@ -155,6 +160,8 @@ The plugins are free. [Leave a tip](https://ko-fi.com/greazy).
 
 ## Changes
 
+* **0.3.8** A `Banks` folder inside the plugin folder, with a Bank knob on SAMPLE, so your files load without a touch screen.
+  Tested on the MPC Key 61 (MPC OS 3.11.0.12).
 * **0.3.7** (2026-12-21) Sounds mode tile and Track Edit icon added. Sound, parameters and Q-Links unchanged. 0.3.7 only adds the tile and icon to 0.3.6, which was tested on the MPC Key 61.
 * **0.3.6** (2026-12-16) Broken Choir and Last Breath no longer lean left (they were +2.4 dB and +1.7 dB louder on the left, measured
   with the built-in samples). A small balance trim by program number is applied after the engine; their sound and all

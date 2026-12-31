@@ -59,7 +59,7 @@ PARAMS = ["Level", "Stretch", "FFT Size", "Window", "Start", "End", "Playhead", 
           "Attack", "Release", "Velocity", "Voices", "Root Key", "Bend Range", "Keytrack", "Mono", "Width", "Glide", "Mod Depth",
           "Browse", "Browse Up", "Browse Down", "Browse Open", "Browse Back", "Browse Path"] + \
          ["Browse Line %d" % k for k in range(1, 8)] + ["Browse Pick %d" % k for k in range(1, 8)] + \
-         ["Sample Prev", "Sample Next", "Sample", "Status", "Info"] + ["Wave %03d" % c for c in range(1, WAVE_COLS + 1)]
+         ["Sample Prev", "Sample Next", "Sample", "Status", "Info"] + ["Wave %03d" % c for c in range(1, WAVE_COLS + 1)] + ["Bank"]
 P = {n: i for i, n in enumerate(PARAMS)}
 CHOICES = {"FFT Size": ["1K", "2K", "4K", "8K", "16K", "32K", "64K"], "Window": ["Hann", "Hamming", "Blackman", "B-Harris", "Paul"],
            "Playhead": ["Free", "Held", "Retrig"], "Direction": ["Fwd", "Ping", "Rev"],
@@ -1014,7 +1014,7 @@ LINE_Y0, LINE_H = 150, 48
 BR_BTN_Y = 528
 BR_BTN_X = [130, 300, 470, 640]
 SR_X0 = 812
-SR_KNOB_Y, SR_KNOB, SR_CW = 488, 68, 104
+SR_KNOB_Y, SR_KNOB, SR_CW = 488, 68, 86
 SW_COLW, SW_H = 3, 70
 SW_X0, SW_Y0 = SR_X0 + (W - 10 - SR_X0 - SW_COLW * WAVE_COLS) // 2, 166
 
@@ -1033,7 +1033,7 @@ def sample_widgets():
     cx = (SR_X0 + W - 10) // 2
     wg.append(dict(kind="key", param="Sample Prev", x=cx - 116, y=254, w=108, h=40, img="key_prev.png", text="< PREV"))
     wg.append(dict(kind="key", param="Sample Next", x=cx + 8, y=254, w=108, h=40, img="key_next.png", text="NEXT >"))
-    for x, p, t in zip(bank_x(SR_X0, W - 10 - SR_X0, 4, SR_CW), ("Browse", "Start", "End", "Root Key"), ("Browse", "Start", "End", "Root Key")):
+    for x, p, t in zip([SR_X0 + 49 + 86 * k for k in range(4)] + [SR_X0 + 413], ("Bank", "Browse", "Start", "End", "Root Key"), ("Bank", "Browse", "Start", "End", "Root Key")):
         wg.append(dict(kind="knob", param=p, cx=x, cy=SR_KNOB_Y, size=SR_KNOB, cw=SR_CW, label=t))
     return wg
 
@@ -1205,7 +1205,7 @@ BANKS = {
     "MIXERS": [OCT_NAMES[:4], OCT_NAMES[4:], ["Ratio %d" % k for k in range(1, 5)], ["Ratio Level %d" % k for k in range(1, 5)]],
     "FREE FILTER": [BAND_NAMES[:4], BAND_NAMES[4:]],
     "PLAY": [list(c[1]) for c in PL_CARDS],
-    "SAMPLE": [["Browse", "Start", "End", "Root Key"]],
+    "SAMPLE": [["Bank", "Browse", "Start", "End"], ["Root Key"]],
 }
 
 
